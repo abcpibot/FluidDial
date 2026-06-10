@@ -57,11 +57,13 @@ jobs:
 
       - name: Build pibot_1m
         run: |
+          pio run -e pibot_1m
           pio run -e pibot_1m -t build_merged
           cp .pio/build/pibot_1m/merged-flash.bin release/pibot_1m_merged.bin
 
       - name: Build pibot_115k
         run: |
+          pio run -e pibot_115k
           pio run -e pibot_115k -t build_merged
           cp .pio/build/pibot_115k/merged-flash.bin release/pibot_115200_merged.bin
 
