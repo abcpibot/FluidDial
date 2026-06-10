@@ -1,10 +1,10 @@
-name: Build FluidDial Release
+name: Build PiBot Release
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release version'
+        description: 'Release version (e.g. v1.4.2-pibot)'
         required: true
 
 permissions:
@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: pibot-release
+
       - name: Cache pip
         uses: actions/cache@v4
         with:
@@ -22,6 +25,7 @@ jobs:
           key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
           restore-keys: |
             ${{ runner.os }}-pip-
+
       - name: Cache PlatformIO
         uses: actions/cache@v4
         with:
@@ -29,62 +33,63 @@ jobs:
             ~/.platformio
             .pio/build
           key: ${{ runner.os }}-${{ hashFiles('**/lockfiles') }}
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
       - name: Install PlatformIO
         run: |
           python -m pip install --upgrade pip
           pip install --upgrade platformio
+
       - name: Set release version
         run: |
-          git config user.email "wmb@firmworks.com"
-          git config user.name "Mitch Bradley"
-          git tag "${{ github.event.inputs.tag }}" -a -m "Release test"
+          git config user.email "abcpibot@users.noreply.github.com"
+          git config user.name "abcpibot"
+          git tag "${{ github.event.inputs.tag }}" -a -m "PiBot Pendant V4 Release ${{ github.event.inputs.tag }}"
+
       - name: Create release directory
         run: |
           mkdir -p release
           rm -f release/*
-      - name: Build
+
+      - name: Build pibot_1m
         run: |
-          for env in m5dial cyddial; do
-          pio run -e $env
-          pio run -e $env -t build_merged
-          done
-          python manifest.py
-          ls release/*
-      #- name: Upload binaries
-      #  uses: actions/upload-artifact@v4
-      #  with:
-      #    name: FluidDial_firmware
-      #    path: release/*
+          pio run -e pibot_1m -t build_merged
+          cp .pio/build/pibot_1m/merged-flash.bin release/pibot_1m_merged.bin
+
+      - name: Build pibot_115k
+        run: |
+          pio run -e pibot_115k -t build_merged
+          cp .pio/build/pibot_115k/merged-flash.bin release/pibot_115200_merged.bin
+
+      - name: List release files
+        run: ls -lh release/*
+
       - name: Create release
         uses: softprops/action-gh-release@v1
         with:
           tag_name: ${{ github.event.inputs.tag }}
           files: release/*
-          draft: True
-      - name: Deploy to fluiddial-releases
-        run: |
-          git clone \
-            https://x-access-token:${{ secrets.FLUIDDIAL_RELEASE_COPY_TOKEN }}@github.com/bdring/fluiddial-releases.git \
-            target
+          draft: false
+          body: |
+            PiBot Pendant V4 Release ${{ github.event.inputs.tag }}
 
-          mkdir -p target/releases/${{ github.event.inputs.tag }}
-          cp -a release/. target/releases/${{ github.event.inputs.tag }}/
+            Based on FluidDial upstream with PiBot-specific hardware support.
 
-          cd target
+            ## Included builds
 
-          git config user.email "bdring@buildlog.net"
-          git config user.name "Bart Dring"
+            | File | Baud rate | Description |
+            |------|-----------|-------------|
+            | `pibot_1m_merged.bin` | **1 Mbps** | Default high-speed FluidNC UART link |
+            | `pibot_115200_merged.bin` | **115200** | Compatibility mode for older/configured setups |
 
-          git add .
+            Both files are complete merged images (bootloader + partitions + firmware + UI assets).
+            Flash directly to address `0x0` with esptool or Flash Download Tools.
 
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-
-          git commit -m "Release ${{ github.event.inputs.tag }}"
-          git push origin main
+            ## Changes
+            - FT5x06 touch controller on I2C bus 1 (SDA=GPIO 32, SCL=GPIO 25)
+            - Touch detection uses polling mode for robust operation
+            - Two pre-configured UART baud-rate builds
