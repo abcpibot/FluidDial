@@ -1,16 +1,24 @@
-# FluidDial: A Wired/Wireless CNC Pendant for FluidNC Firmware.
+# PiBot Pendant V4 for FluidNC
 
-<img src="http://wiki.fluidnc.com/hardware/fd1.png" alt="M5 Fluid Dial" height="500"><img src="http://wiki.fluidnc.com/cydpendant.jpg" alt="CYD Dial Pendant" height="500">
+<img src="https://www.pibot.com/image/catalog/pendant/17.jpg" alt="PiBot Pendant V4" height="400">
 
-Wiki pages for more information: [M5 FluidDial Pendant (left image)](http://wiki.fluidnc.com/en/hardware/official/M5Dial_Pendant) and [CYD Dial Pendant (right image)](http://wiki.fluidnc.com/en/hardware/official/CYD_Dial_Pendant).
+This branch is dedicated to the **PiBot Pendant V4**, a capacitive-touch CNC pendant for [FluidNC](https://github.com/bdring/FluidNC).
 
-Both have similar functionality and similar cost, using different hardware.
+It is based on the [FluidDial](https://github.com/bdring/FluidDial) firmware with PiBot-specific hardware support and optimizations:
+
+- FT5x06 capacitive touch controller on I2C bus 1 (SDA=GPIO 32, SCL=GPIO 25)
+- Touch detection uses polling mode for robust operation
+- Two pre-configured UART baud-rate builds:
+  - `pibot_1m` — 1 Mbps (default high-speed FluidNC link)
+  - `pibot_115k` — 115200 baud (compatibility mode)
+
+[Download pre-built firmware →](https://github.com/abcpibot/FluidDial/releases)
 
 ## Overview
 
-FluidDial supports two connection modes — **WiFi** and **Wired (UART)** — and is fully compatible with both the **M5Dial** and **CYD** pendant hardware.
+PiBot Pendant V4 supports two connection modes — **WiFi** and **Wired (UART)** — for communicating with FluidNC.
 
-In WiFi mode the pendant communicates with FluidNC over WebSockets on your local network. In Wired mode it uses the physical UART serial connection. The active mode is persisted across reboots and can be switched at any time from the Connection Settings screen.
+In WiFi mode the pendant connects to FluidNC over WebSockets on your local network. In Wired mode it uses the physical UART serial connection. The active mode is persisted across reboots and can be switched at any time from the Connection Settings screen.
 
 ### Features
 - **DRO** — real-time X/Y/Z work coordinate display with configurable decimal places
@@ -20,7 +28,7 @@ In WiFi mode the pendant communicates with FluidNC over WebSockets on your local
 - **SD File** — browse and run G-code files directly from the FluidNC SD card
 - **Macros** — store and execute custom G-code macros from the pendant
 - **Captive portal setup** — configure WiFi credentials directly from your phone or browser
-- **Battery indicator** *(experimental)* — Supported in both M5Dial and CYD versions. *See [this sample project for CYD battery operation](https://github.com/figamore/FigDial)*
+- **Battery indicator** *(experimental)*
 
 ---
 
@@ -28,7 +36,20 @@ In WiFi mode the pendant communicates with FluidNC over WebSockets on your local
 
 ### 1. Flash the Firmware
 
-The easiest way to flash FluidDial is with the **[FluidDial Installer](https://installer.fluidnc.com)** — no build tools required. Connect your pendant via USB and follow the on-screen instructions.
+The easiest way is to download the latest release:
+
+- `pibot_1m_merged.bin` — 1 Mbps version
+- `pibot_115200_merged.bin` — 115200 version
+
+Flash directly to offset `0x0` with [esptool](https://github.com/espressif/esptool):
+
+```sh
+esptool.py --chip esp32 write_flash 0x0 pibot_1m_merged.bin
+```
+
+Or use the [Flash Download Tools](https://www.espressif.com/en/support/download/other-tools) and select the file with address `0x0`.
+
+> **Tip:** If the board is not in download mode, hold the **BOOT** button while connecting USB or starting the upload.
 
 ### 2. First Boot — Choose Connection Mode
 
@@ -69,7 +90,7 @@ The Connection Settings screen shows the current WiFi status and lets you switch
 Shows the connected network name, FluidNC address, and WebSocket status. Press **Setup** (green) to re-enter AP mode if you need to change credentials.
 
 - **Back** (red) — return to the menu
-- **More** (orange) — display orientation settings (CYD only), restart, and sleep (M5 dial only)
+- **More** (orange) — display orientation settings, restart, and sleep
 - **Switch to Wired / Switch to WiFi** button — toggle connection mode and restart
 
 ---
@@ -104,17 +125,41 @@ Configurable Z-probe routine. All parameters are editable on-screen before runni
 
 ---
 
-## Building and Flashing from Source
+## PiBot Build Guide
 
 Requires [PlatformIO](https://platformio.org/). Install the PlatformIO IDE extension for VS Code or use the CLI.
 
-| Environment | Hardware |
-|---|---|
-| `m5dial` | M5Stack M5Dial |
-| `cyddial` | CYD (2432S028) — auto-detects resistive or capacitive touch |
+### Build environments
 
-For example, to build and flash the CYD Dial:
+| Environment | Baud rate | Use case |
+|---|---|---|
+| `pibot_1m` | 1 Mbps | Default high-speed FluidNC link |
+| `pibot_115k` | 115200 | Compatibility with older/configured setups |
+
+### Build complete firmware image (includes LittleFS assets)
 
 ```sh
-pio run -e cyddial --target upload
+# 1 Mbps version
+pio run -e pibot_1m -t build_merged
+
+# 115200 version
+pio run -e pibot_115k -t build_merged
 ```
+
+Outputs:
+- `.pio/build/pibot_1m/merged-flash.bin`
+- `.pio/build/pibot_115k/merged-flash.bin`
+
+These merged images contain the bootloader, partition table, firmware, and UI assets. Flash them to offset `0x0`.
+
+### Upload directly
+
+```sh
+# Upload the 1 Mbps version
+pio run -e pibot_1m --target upload
+
+# Upload the 115200 version
+pio run -e pibot_115k --target upload
+```
+
+> **Note:** `platformio.local.ini` is tracked in this branch so the pibot environments are available out of the box. Per-developer overrides such as `upload_port` can still be edited inside that file.
