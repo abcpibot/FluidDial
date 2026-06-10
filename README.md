@@ -1,6 +1,6 @@
 # PiBot Pendant V4 for FluidNC
 
-<img src="https://www.pibot.com/image/catalog/pendant/17.jpg" alt="PiBot Pendant V4" height="400">
+<img src="docs/images/pibot-pendant-v4.jpg" alt="PiBot Pendant V4" height="400">
 
 This branch is dedicated to the **PiBot Pendant V4**, a capacitive-touch CNC pendant for [FluidNC](https://github.com/bdring/FluidNC).
 
