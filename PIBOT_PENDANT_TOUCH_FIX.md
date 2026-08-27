@@ -61,11 +61,8 @@ cfg.pin_int = -1;  // 禁用中断，使用轮询
 ```bash
 cd C:\FluidDial
 
-# 编译并上传 1Mbps 版本
-pio run -e pibot_1m --target upload
-
-# 或 115200 版本
-pio run -e pibot_115k --target upload
+# 编译并上传 1Mbps 版本（PiBot 只发布 1Mbps）
+pio run -e pibot --target upload
 ```
 
 上传时若提示不在下载模式，按住 **BOOT** 键即可。
@@ -86,7 +83,7 @@ git merge upstream/main
 #    如果官方更新了该文件，手动检查并确保保持 -1
 
 # 4. 重新编译上传
-pio run -e pibot_1m --target upload
+pio run -e pibot --target upload
 ```
 
 ### 如果官方未来修复了此问题

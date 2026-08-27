@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release version (e.g. v1.4.2-pibot)'
+        description: 'Release version (e.g. v1.5.0-pibot)'
         required: true
 
 permissions:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: pibot-release
+          fetch-depth: 0
 
       - name: Cache pip
         uses: actions/cache@v4
@@ -55,23 +55,27 @@ jobs:
           mkdir -p release
           rm -f release/*
 
-      - name: Build pibot_1m
+      # [env:pibot] already sets -DFNC_BAUD=1000000 upstream, so this is the
+      # 1 Mbps build. PiBot no longer ships a 115200 variant.
+      - name: Build pibot (1 Mbps)
         run: |
-          pio run -e pibot_1m
-          pio run -e pibot_1m -t build_merged
-          cp .pio/build/pibot_1m/merged-flash.bin release/pibot_1m_merged.bin
+          pio run -e pibot
+          pio run -e pibot -t build_merged
+          cp .pio/build/pibot/merged-flash.bin "release/pibot_${{ github.event.inputs.tag }}_1m_merged.bin"
 
-      - name: Build pibot_115k
+      - name: Verify baud rate and list artifacts
         run: |
-          pio run -e pibot_115k
-          pio run -e pibot_115k -t build_merged
-          cp .pio/build/pibot_115k/merged-flash.bin release/pibot_115200_merged.bin
-
-      - name: List release files
-        run: ls -lh release/*
+          pio project config -e pibot > pibot-env.txt || true
+          if ! grep -q 'FNC_BAUD=1000000' pibot-env.txt platformio.ini; then
+            echo "::error::env:pibot is not configured for 1000000 baud"
+            exit 1
+          fi
+          echo "Confirmed: env:pibot builds at 1000000 baud"
+          ls -lh release/*
+          sha256sum release/*
 
       - name: Create release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag }}
           files: release/*
@@ -81,17 +85,13 @@ jobs:
 
             Based on FluidDial upstream with PiBot-specific hardware support.
 
-            ## Included builds
+            ## Included build
 
             | File | Baud rate | Description |
             |------|-----------|-------------|
-            | `pibot_1m_merged.bin` | **1 Mbps** | Default high-speed FluidNC UART link |
-            | `pibot_115200_merged.bin` | **115200** | Compatibility mode for older/configured setups |
+            | `pibot_${{ github.event.inputs.tag }}_1m_merged.bin` | **1 Mbps** | FluidNC UART link |
 
-            Both files are complete merged images (bootloader + partitions + firmware + UI assets).
+            The 115200 variant is discontinued; PiBot Pendant V4 ships 1 Mbps only.
+
+            This is a complete merged image (bootloader + partitions + firmware + UI assets).
             Flash directly to address `0x0` with esptool or Flash Download Tools.
-
-            ## Changes
-            - FT5x06 touch controller on I2C bus 1 (SDA=GPIO 32, SCL=GPIO 25)
-            - Touch detection uses polling mode for robust operation
-            - Two pre-configured UART baud-rate builds

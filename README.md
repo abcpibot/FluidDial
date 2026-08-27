@@ -10,9 +10,7 @@ It is based on the [FluidDial](https://github.com/bdring/FluidDial) firmware wit
 
 - FT5x06 capacitive touch controller on I2C bus 1 (SDA=GPIO 32, SCL=GPIO 25)
 - Touch detection uses polling mode for robust operation
-- Two pre-configured UART baud-rate builds:
-  - `pibot_1m` — 1 Mbps (default high-speed FluidNC link)
-  - `pibot_115k` — 115200 baud (compatibility mode)
+- UART link to FluidNC fixed at **1 Mbps** (`[env:pibot]` sets `-DFNC_BAUD=1000000`)
 
 [Download pre-built firmware →](https://github.com/abcpibot/FluidDial/releases)
 
@@ -40,14 +38,16 @@ In WiFi mode the pendant connects to FluidNC over WebSockets on your local netwo
 
 The easiest way is to download the latest release:
 
-- `pibot_1m_merged.bin` — 1 Mbps version
-- `pibot_115200_merged.bin` — 115200 version
+- `pibot_<version>_1m_merged.bin` — 1 Mbps version
 
 Flash directly to offset `0x0` with [esptool](https://github.com/espressif/esptool):
 
 ```sh
-esptool.py --chip esp32 write_flash 0x0 pibot_1m_merged.bin
+esptool.py --chip esp32 write_flash 0x0 pibot_<version>_1m_merged.bin
 ```
+
+Or flash straight from the browser with the
+[PiBot Web Installer](https://abcpibot.github.io/pibot-pendantV4-fluiddial-webinstall/).
 
 Or use the [Flash Download Tools](https://www.espressif.com/en/support/download/other-tools) and select the file with address `0x0`.
 
@@ -131,37 +131,39 @@ Configurable Z-probe routine. All parameters are editable on-screen before runni
 
 Requires [PlatformIO](https://platformio.org/). Install the PlatformIO IDE extension for VS Code or use the CLI.
 
-### Build environments
+### Build environment
 
 | Environment | Baud rate | Use case |
 |---|---|---|
-| `pibot_1m` | 1 Mbps | Default high-speed FluidNC link |
-| `pibot_115k` | 115200 | Compatibility with older/configured setups |
+| `pibot` | 1 Mbps | The PiBot Pendant V4 build (upstream `[env:pibot]`) |
+
+The former `pibot_1m` / `pibot_115k` aliases are gone. `pibot_1m` was only an
+alias for `pibot`, which already sets `-DFNC_BAUD=1000000`, and the 115200
+variant is discontinued.
 
 ### Build complete firmware image (includes LittleFS assets)
 
 ```sh
-# 1 Mbps version
-pio run -e pibot_1m -t build_merged
-
-# 115200 version
-pio run -e pibot_115k -t build_merged
+pio run -e pibot -t build_merged
 ```
 
-Outputs:
-- `.pio/build/pibot_1m/merged-flash.bin`
-- `.pio/build/pibot_115k/merged-flash.bin`
+Output:
+- `.pio/build/pibot/merged-flash.bin`
 
-These merged images contain the bootloader, partition table, firmware, and UI assets. Flash them to offset `0x0`.
+This merged image contains the bootloader, partition table, firmware, and UI assets. Flash it to offset `0x0`.
 
 ### Upload directly
 
 ```sh
-# Upload the 1 Mbps version
-pio run -e pibot_1m --target upload
-
-# Upload the 115200 version
-pio run -e pibot_115k --target upload
+pio run -e pibot --target upload
 ```
 
-> **Note:** `platformio.local.ini` is tracked in this branch so the pibot environments are available out of the box. Per-developer overrides such as `upload_port` can still be edited inside that file.
+> **Note:** per-developer settings such as `upload_port` belong in
+> `platformio.local.ini`, which is gitignored. Create it locally if you need it:
+>
+> ```ini
+> [env:pibot]
+> upload_port = /dev/tty.usbserial-XXXX   ; or COMx on Windows
+> ```
+>
+> Without that file PlatformIO auto-detects the port.
