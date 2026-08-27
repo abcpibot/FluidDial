@@ -6,17 +6,19 @@
 
 extern Scene statusScene;
 
-#define HOMING_N_AXIS 3
+#define HOMING_N_AXIS 4
 
 IntConfigItem homing_cycles[HOMING_N_AXIS] = {
     { "$/axes/x/homing/cycle" },
     { "$/axes/y/homing/cycle" },
     { "$/axes/z/homing/cycle" },
+    { "$/axes/a/homing/cycle" },
 };
 BoolConfigItem homing_allows[HOMING_N_AXIS] = {
     { "$/axes/x/homing/allow_single_axis" },
     { "$/axes/y/homing/allow_single_axis" },
     { "$/axes/z/homing/allow_single_axis" },
+    { "$/axes/a/homing/allow_single_axis" },
 };
 
 int  homed_axes = 0;
@@ -136,13 +138,13 @@ public:
         std::string green       = "Home ";
 
         if (false && state == Homing) {
-            DRO dro(16, 68, 210, 32);
+            DRO dro(16, 68, 210, 32, MEDIUM);
             for (size_t axis = 0; axis < HOMING_N_AXIS; axis++) {
                 dro.draw(axis, -1, true);
             }
 
         } else if (state == Idle || state == Homing || state == Alarm) {
-            DRO dro(16, 68, 210, 32);
+            DRO dro(16, 68, 210, 32, MEDIUM);
             for (int axis = 0; axis < HOMING_N_AXIS; ++axis) {
                 dro.drawHoming(axis, is_homing(axis), is_homed(axis));
             }
