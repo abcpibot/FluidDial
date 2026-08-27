@@ -65,8 +65,9 @@ jobs:
 
       - name: Verify baud rate and list artifacts
         run: |
-          pio project config -e pibot > pibot-env.txt || true
-          if ! grep -q 'FNC_BAUD=1000000' pibot-env.txt platformio.ini; then
+          # platformio.ini is the only place FNC_BAUD is set for env:pibot, and
+          # platformio.local.ini is gitignored, so this is the effective value.
+          if ! sed -n '/^\[env:pibot\]/,/^\[/p' platformio.ini | grep -q 'FNC_BAUD=1000000'; then
             echo "::error::env:pibot is not configured for 1000000 baud"
             exit 1
           fi
